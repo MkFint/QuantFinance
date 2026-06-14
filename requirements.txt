@@ -1,0 +1,119 @@
+"""
+ui/terminal.py — Bloomberg-style interactive terminal (Rich)
+"""
+from __future__ import annotations
+import sys
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+from rich.text import Text
+from rich.rule import Rule
+from rich.align import Align
+from rich import box
+
+from core.views import (
+    view_market_overview,
+    view_ou,
+    view_markov,
+    view_monte_carlo,
+    view_chart,
+)
+
+console = Console()
+
+BANNER = r"""
+  ██████  ██    ██  █████  ███    ██ ████████     ████████ ███████ ██████  ███    ███
+ ██    ██ ██    ██ ██   ██ ████   ██    ██           ██    ██      ██   ██ ████  ████
+ ██    ██ ██    ██ ███████ ██ ██  ██    ██           ██    █████   ██████  ██ ████ ██
+ ██ ▄▄ ██ ██    ██ ██   ██ ██  ██ ██    ██           ██    ██      ██   ██ ██  ██  ██
+  ██████   ██████  ██   ██ ██   ████    ██           ██    ███████ ██   ██ ██      ██
+     ▀▀
+"""
+
+MENU_ITEMS = [
+    ("1", "MARKET OVERVIEW",        "Live equities, crypto & rates dashboard",     "bright_cyan"),
+    ("2", "PRICE CHART",            "ASCII price chart for any ticker",             "bright_blue"),
+    ("3", "ORNSTEIN-UHLENBECK",     "Mean-reversion calibration + simulation",      "bright_green"),
+    ("4", "MARKOV REGIME DETECTION","Hidden Markov chain — bull/bear regimes",      "bright_magenta"),
+    ("5", "MONTE CARLO PRICING",    "Black-Scholes option pricing + Greeks",        "bright_yellow"),
+    ("Q", "QUIT",                   "Exit the terminal",                            "dim red"),
+]
+
+
+class QuantTerminal:
+    def __init__(self):
+        self.running = True
+
+    # ── main loop ──────────────────────────────────────────────────────────
+
+    def run(self):
+        self._splash()
+        while self.running:
+            self._main_menu()
+            choice = console.input("\n  [bold bright_yellow]▶ COMMAND:[/] ").strip().upper()
+            self._dispatch(choice)
+
+    # ── splash ─────────────────────────────────────────────────────────────
+
+    def _splash(self):
+        console.clear()
+        console.print(Text(BANNER, style="bold bright_yellow"))
+        console.print(Align.center(
+            "[bold bright_white]Bloomberg-style Quantitative Finance Terminal[/]\n"
+            "[dim]Stochastic Models · Live Market Data · ASCII Analytics[/]"
+        ))
+        console.print()
+        console.print(Rule(style="dim yellow"))
+
+    # ── menu ───────────────────────────────────────────────────────────────
+
+    def _main_menu(self):
+        console.print()
+        tbl = Table(box=box.SIMPLE, show_header=False, padding=(0, 2),
+                    border_style="dim yellow", width=72)
+        tbl.add_column("KEY",  style="bold bright_yellow", width=4)
+        tbl.add_column("CMD",  width=26)
+        tbl.add_column("DESC", style="dim")
+
+        for key, name, desc, color in MENU_ITEMS:
+            tbl.add_row(
+                f"[bold bright_yellow]{key}[/]",
+                f"[{color}]{name}[/]",
+                desc,
+            )
+        console.print(Panel(tbl, title="[bold bright_yellow]⬡ MAIN MENU[/]",
+                            border_style="yellow", padding=(0, 1)))
+
+    # ── dispatcher ─────────────────────────────────────────────────────────
+
+    def _dispatch(self, choice: str):
+        handlers = {
+            "1": view_market_overview,
+            "2": view_chart,
+            "3": view_ou,
+            "4": view_markov,
+            "5": view_monte_carlo,
+            "Q": self._quit,
+        }
+        fn = handlers.get(choice)
+        if fn:
+            try:
+                fn()
+            except KeyboardInterrupt:
+                console.print("\n  [dim]← Back to menu[/]")
+            except Exception as exc:
+                console.print(f"\n  [bold red]ERROR:[/] {exc}")
+        else:
+            console.print(f"  [dim red]Unknown command '{choice}' — try 1-5 or Q[/]")
+
+        if self.running:
+            console.input("\n  [dim]Press ENTER to return to menu…[/]")
+            console.clear()
+            self._splash()
+
+    # ── quit ───────────────────────────────────────────────────────────────
+
+    def _quit(self):
+        console.print("\n  [bold bright_yellow]Goodbye. Stay hedged. ⬡[/]\n")
+        self.running = False
+        sys.exit(0)
